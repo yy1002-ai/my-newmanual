@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISO9001:2015 品質マニュアル作成支援</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .icon { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }
+        .save-indicator { transition: opacity 0.3s ease; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const ChevronDown = () => (<svg className="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>);
+        const ChevronRight = () => (<svg className="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>);
+        const CheckCircle2 = () => (<svg className="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>);
+        const Circle = () => (<svg className="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 2a10 10 0 100 20 10 10 0 000-20z" /></svg>);
+        const Download = () => (<svg className="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>);
+        const Save = () => (<svg className="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>);
+        const Trash2 = () => (<svg className="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>);
+        const FileText = () => (<svg className="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>);
+
+        const ISO9001ManualCreator = () => {
+            const [expandedSections, setExpandedSections] = useState({});
+            const [completedSections, setCompletedSections] = useState({});
+            const [manualContent, setManualContent] = useState({});
+            const [companyInfo, setCompanyInfo] = useState({name: '', address: '', business: '', scope: ''});
+            const [saveStatus, setSaveStatus] = useState('');
+            const [lastSaved, setLastSaved] = useState(null);
+            const saveTimeoutRef = useRef(null);
+
+            const STORAGE_KEYS = {
+                companyInfo: 'iso9001_company_info',
+                manualContent: 'iso9001_manual_content',
+                completedSections: 'iso9001_completed_sections',
+                expandedSections: 'iso9001_expanded_sections'
+            };
+
+            const saveToLocal = (key, data) => {
+                try {
+                    localStorage.setItem(key, JSON.stringify(data));
+                    setSaveStatus('保存しました');
+                    setLastSaved(new Date());
+                    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+                    saveTimeoutRef.current = setTimeout(() => setSaveStatus(''), 3000);
+                } catch (error) {
+                    setSaveStatus('保存エラー');
+                }
+            };
+
+            const loadFromLocal = () => {
+                try {
+                    Object.entries(STORAGE_KEYS).forEach(([stateKey, storageKey]) => {
+                        const data = localStorage.getItem(storageKey);
+                        if (data) {
+                            const parsed = JSON.parse(data);
+                            if (stateKey === 'companyInfo') setCompanyInfo(parsed);
+                            if (stateKey === 'manualContent') setManualContent(parsed);
+                            if (stateKey === 'completedSections') setCompletedSections(parsed);
+                            if (stateKey === 'expandedSections') setExpandedSections(parsed);
+                        }
+                    });
+                    const lastSavedTime = localStorage.getItem('iso9001_last_saved');
+                    if (lastSavedTime) setLastSaved(new Date(lastSavedTime));
+                } catch (error) {
+                    console.error('Load error:', error);
+                }
+            };
+
+            useEffect(() => { loadFromLocal(); }, []);
+            useEffect(() => { if (companyInfo.name || companyInfo.address || companyInfo.business || companyInfo.scope) saveToLocal(STORAGE_KEYS.companyInfo, companyInfo); }, [companyInfo]);
+            useEffect(() => { if (Object.keys(manualContent).length > 0) saveToLocal(STORAGE_KEYS.manualContent, manualContent); }, [manualContent]);
+            useEffect(() => { if (Object.keys(completedSections).length > 0) saveToLocal(STORAGE_KEYS.completedSections, completedSections); }, [completedSections]);
+            useEffect(() => { if (Object.keys(expandedSections).length > 0) saveToLocal(STORAGE_KEYS.expandedSections, expandedSections); }, [expandedSections]);
+
+            const iso9001Structure = {
+                '1': { title: '1. 適用範囲', subsections: {'1.1': '一般', '1.2': '適用'}, template: '本品質マネジメントシステムは、{company}における{scope}に適用される。', guidance: 'ISO9001の適用範囲を明確にし、除外事項がある場合は正当化する。' },
+                '2': { title: '2. 引用規格', subsections: {}, template: 'ISO 9000:2015, 品質マネジメントシステム－基本及び用語', guidance: 'ISO9000:2015で定義される用語と定義が適用される。' },
+                '3': { title: '3. 用語及び定義', subsections: {}, template: 'ISO 9000:2015で規定する用語及び定義を適用する。', guidance: '品質、顧客満足、プロセス、製品、サービス等の重要な用語を理解する。' },
+                '4': { title: '4. 組織の状況', subsections: {'4.1': '組織及びその状況の理解','4.2': '利害関係者のニーズ及び期待の理解','4.3': '品質マネジメントシステムの適用範囲の決定','4.4': '品質マネジメントシステム及びそのプロセス'}, template: '{company}は、品質マネジメントシステムの有効性に影響を与える内部及び外部の課題を特定し、監視する。', guidance: '組織の内外の課題、利害関係者のニーズ、プロセス間の相互作用を明確にする。' },
+                '5': { title: '5. リーダーシップ', subsections: {'5.1': 'リーダーシップ及びコミットメント','5.2': '方針','5.3': '組織の役割、責任及び権限'}, template: 'トップマネジメントは、品質マネジメントシステムに関してリーダーシップ及びコミットメントを実証する。', guidance: '品質方針の確立、品質目標の設定、組織全体への品質文化の浸透を図る。' },
+                '6': { title: '6. 計画', subsections: {'6.1': 'リスク及び機会への取組み','6.2': '品質目標及びそれを達成するための計画策定','6.3': '変更の計画'}, template: '{company}は、品質マネジメントシステムの計画を策定する際、リスク及び機会に取り組む。', guidance: 'リスクベース思考による計画策定、品質目標の設定と達成計画の作成。' },
+                '7': { title: '7. 支援', subsections: {'7.1': '資源','7.2': '力量','7.3': '認識','7.4': 'コミュニケーション','7.5': '文書化した情報'}, template: '{company}は、品質マネジメントシステムの確立、実施、維持及び継続的改善に必要な資源を決定し、提供する。', guidance: '人的資源、インフラ、プロセス環境、監視・測定資源の確保と管理。' },
+                '8': { title: '8. 運用', subsections: {'8.1': '運用の計画及び管理','8.2': '製品及びサービスに関する要求事項','8.3': '製品及びサービスの設計・開発','8.4': '外部から提供されるプロセス、製品及びサービスの管理','8.5': '製品及びサービスの提供','8.6': '製品及びサービスのリリース','8.7': '不適合なアウトプットの管理'}, template: '{company}は、製品及びサービスの提供に関する要求事項を満たすために必要なプロセスを計画、実施及び管理する。', guidance: '顧客要求事項の確認から製品・サービス提供まで一連のプロセス管理。' },
+                '9': { title: '9. パフォーマンス評価', subsections: {'9.1': '監視、測定、分析及び評価','9.2': '内部監査','9.3': 'マネジメントレビュー'}, template: '{company}は、品質マネジメントシステムのパフォーマンス及び有効性を評価するため、何を監視及び測定するかを決定する。', guidance: '顧客満足度、内部監査結果、プロセスパフォーマンスの監視と評価。' },
+                '10': { title: '10. 改善', subsections: {'10.1': '一般','10.2': '不適合及び是正処置','10.3': '継続的改善'}, template: '{company}は、顧客満足を向上させ、品質マネジメントシステムの有効性を継続的に改善する。', guidance: '不適合の処理、是正処置の実施、継続的改善の推進。' }
+            };
+
+            const toggleSection = (id) => setExpandedSections(p => ({...p, [id]: !p[id]}));
+            const toggleCompletion = (id) => setCompletedSections(p => ({...p, [id]: !p[id]}));
+            const updateContent = (id, content) => setManualContent(p => ({...p, [id]: content}));
+
+            const generateTemplate = (id, template) => {
+                return template.replace('{company}', companyInfo.name || '[会社名]')
+                              .replace('{scope}', companyInfo.scope || '[適用範囲]')
+                              .replace('{business}', companyInfo.business || '[事業内容]')
+                              .replace('{address}', companyInfo.address || '[住所]');
+            };
+
+            const manualSave = () => {
+                localStorage.setItem('iso9001_last_saved', new Date().toISOString());
+                setSaveStatus('手動保存完了');
+                setLastSaved(new Date());
+                if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+                saveTimeoutRef.current = setTimeout(() => setSaveStatus(''), 3000);
+            };
+
+            const clearAllData = () => {
+                if (confirm('全てのデータを削除しますか？この操作は取り消せません。')) {
+                    Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
+                    localStorage.removeItem('iso9001_last_saved');
+                    setCompanyInfo({name: '', address: '', business: '', scope: ''});
+                    setManualContent({});
+                    setCompletedSections({});
+                    setExpandedSections({});
+                    setLastSaved(null);
+                    setSaveStatus('データを削除しました');
+                }
+            };
+
+            const exportManual = () => {
+                let manual = `品質マニュアル\n\n会社名: ${companyInfo.name || '[会社名を入力してください]'}\n住所: ${companyInfo.address || '[住所を入力してください]'}\n事業内容: ${companyInfo.business || '[事業内容を入力してください]'}\n適用範囲: ${companyInfo.scope || '[適用範囲を入力してください]'}\n\n作成日: ${new Date().toLocaleDateString('ja-JP')}\n\n`;
+                
+                Object.entries(iso9001Structure).forEach(([id, sec]) => {
+                    manual += `${sec.title}\n${'='.repeat(sec.title.length)}\n\n`;
+                    manual += `${manualContent[id] || generateTemplate(id, sec.template)}\n\n`;
+                    if (sec.guidance) manual += `【ガイダンス】\n${sec.guidance}\n\n`;
+                    Object.entries(sec.subsections).forEach(([subId, subTitle]) => {
+                        manual += `${subId} ${subTitle}\n${manualContent[subId] || '[詳細な記述が必要です]'}\n\n`;
+                    });
+                });
+
+                const blob = new Blob([manual], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `品質マニュアル_${companyInfo.name || 'Template'}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            };
+
+            const completionRate = Math.round((Object.keys(completedSections).length / Object.keys(iso9001Structure).length) * 100);
+
+            return React.createElement('div', { className: "max-w-6xl mx-auto p-6 bg-gray-50 min-h-screen" },
+                React.createElement('div', { className: "bg-white rounded-lg shadow-lg p-8 mb-6" },
+                    React.createElement('div', { className: "flex items-center justify-between mb-6" },
+                        React.createElement('div', { className: "flex items-center gap-4" },
+                            React.createElement('div', { className: "bg-blue-100 p-3 rounded-full" }, React.createElement(FileText)),
+                            React.createElement('div', null,
+                                React.createElement('h1', { className: "text-3xl font-bold text-gray-900 mb-2" }, 'ISO9001:2015 品質マニュアル作成支援'),
+                                React.createElement('p', { className: "text-gray-600" }, '国際規格ISO9001:2015の全要求事項に対応したマニュアルを段階的に作成できます')
+                            )
+                        ),
+                        React.createElement('div', { className: "text-right" },
+                            React.createElement('div', { className: "text-2xl font-bold text-blue-600" }, `${completionRate}%`),
+                            React.createElement('div', { className: "text-sm text-gray-600" }, '完成率')
+                        )
+                    ),
+                    
+                    React.createElement('div', { className: "flex items-center justify-between mb-6 p-4 bg-gray-50 rounded-lg" },
+                        React.createElement('div', { className: "flex items-center gap-4" },
+                            React.createElement('button', { onClick: manualSave, className: "bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2" }, React.createElement(Save), '手動保存'),
+                            React.createElement('button', { onClick: clearAllData, className: "bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2" }, React.createElement(Trash2), 'データクリア')
+                        ),
+                        React.createElement('div', { className: "text-right" },
+                            saveStatus && React.createElement('div', { className: `save-indicator text-sm font-medium ${saveStatus.includes('エラー') ? 'text-red-600' : 'text-green-600'}` }, saveStatus),
+                            lastSaved && React.createElement('div', { className: "text-xs text-gray-500 mt-1" }, `最終保存: ${lastSaved.toLocaleString('ja-JP')}`),
+                            React.createElement('div', { className: "text-xs text-gray-400 mt-1" }, '※ 入力内容は自動保存されます')
+                        )
+                    ),
+
+                    React.createElement('div', { className: "bg-blue-50 p-6 rounded-lg mb-6" },
+                        React.createElement('h2', { className: "text-xl font-semibold mb-4 text-blue-900" }, '会社情報'),
+                        React.createElement('div', { className: "grid grid-cols-2 gap-4" },
+                            ['name', 'address', 'business', 'scope'].map(field => 
+                                React.createElement('div', { key: field },
+                                    React.createElement('label', { className: "block text-sm font-medium text-gray-700 mb-2" }, 
+                                        field === 'name' ? '会社名' : field === 'address' ? '住所' : field === 'business' ? '事業内容' : 'QMS適用範囲'
+                                    ),
+                                    React.createElement('input', {
+                                        type: "text",
+                                        value: companyInfo[field],
+                                        onChange: (e) => setCompanyInfo(p => ({ ...p, [field]: e.target.value })),
+                                        className: "w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500",
+                                        placeholder: field === 'name' ? '株式会社○○' : field === 'address' ? '東京都○○区...' : field === 'business' ? '製造業、サービス業など' : '○○の設計・製造・販売'
+                                    })
+                                )
+                            )
+                        )
+                    ),
+
+                    React.createElement('div', { className: "mb-6" },
+                        React.createElement('button', { onClick: exportManual, className: "bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-semibold flex items-center gap-2" },
+                            React.createElement(Download), '品質マニュアルをエクスポート'
+                        )
+                    )
+                ),
+
+                React.createElement('div', { className: "space-y-4" },
+                    Object.entries(iso9001Structure).map(([id, sec]) =>
+                        React.createElement('div', { key: id, className: "bg-white rounded-lg shadow-md border-l-4 border-blue-500" },
+                            React.createElement('div', { className: "flex items-center justify-between p-6 cursor-pointer hover:bg-gray-50", onClick: () => toggleSection(id) },
+                                React.createElement('div', { className: "flex items-center gap-4" },
+                                    React.createElement('button', { onClick: (e) => { e.stopPropagation(); toggleCompletion(id); }, className: "text-green-600 hover:text-green-700" },
+                                        completedSections[id] ? React.createElement(CheckCircle2) : React.createElement(Circle)
+                                    ),
+                                    React.createElement('div', null,
+                                        React.createElement('h3', { className: "text-lg font-semibold text-gray-900" }, sec.title),
+                                        Object.keys(sec.subsections).length > 0 && React.createElement('p', { className: "text-sm text-gray-600" }, `${Object.keys(sec.subsections).length} つの要求事項`)
+                                    )
+                                ),
+                                expandedSections[id] ? React.createElement(ChevronDown) : React.createElement(ChevronRight)
+                            ),
+
+                            expandedSections[id] && React.createElement('div', { className: "px-6 pb-6" },
+                                React.createElement('div', { className: "bg-blue-50 p-4 rounded-lg mb-4" },
+                                    React.createElement('h4', { className: "font-medium text-gray-900 mb-2" }, '基本テンプレート'),
+                                    React.createElement('p', { className: "text-gray-700 text-sm mb-4" }, generateTemplate(id, sec.template)),
+                                    sec.guidance && React.createElement('div', { className: "mb-4 p-3 bg-yellow-50 border-l-4 border-yellow-400" },
+                                        React.createElement('h5', { className: "font-medium text-yellow-800 mb-1" }, 'ガイダンス'),
+                                        React.createElement('p', { className: "text-yellow-700 text-sm" }, sec.guidance)
+                                    ),
+                                    React.createElement('textarea', {
+                                        value: manualContent[id] || '',
+                                        onChange: (e) => updateContent(id, e.target.value),
+                                        placeholder: `${sec.title}の詳細な記述を入力してください...`,
+                                        className: "w-full p-4 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 min-h-[120px]"
+                                    })
+                                ),
+                                Object.entries(sec.subsections).map(([subId, subTitle]) =>
+                                    React.createElement('div', { key: subId, className: "mb-4 pl-4 border-l-4 border-blue-200" },
+                                        React.createElement('h5', { className: "font-medium text-gray-800 mb-2" }, `${subId} ${subTitle}`),
+                                        React.createElement('textarea', {
+                                            value: manualContent[subId] || '',
+                                            onChange: (e) => updateContent(subId, e.target.value),
+                                            placeholder: `${subTitle}に関する具体的な記述を入力してください...`,
+                                            className: "w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 min-h-[80px]"
+                                        })
+                                    )
+                                )
+                            )
+                        )
+                    )
+                ),
+
+                React.createElement('div', { className: "bg-white rounded-lg shadow-md p-6 mt-6" },
+                    React.createElement('h3', { className: "text-lg font-semibold text-gray-900 mb-4" }, 'ISO9001:2015について'),
+                    React.createElement('div', { className: "grid grid-cols-2 gap-6" },
+                        React.createElement('div', null,
+                            React.createElement('h4', { className: "font-medium text-gray-800 mb-2" }, '主要な変更点（2008年版から）'),
+                            React.createElement('ul', { className: "text-sm text-gray-600 space-y-1" },
+                                React.createElement('li', null, '• リスクベース思考の導入'),
+                                React.createElement('li', null, '• プロセスアプローチの強化'),
+                                React.createElement('li', null, '• 利害関係者の特定'),
+                                React.createElement('li', null, '• 組織の知識の管理'),
+                                React.createElement('li', null, '• HLS（共通構造）の採用'),
+                                React.createElement('li', null, '• 予防処置の統合')
+                            )
+                        ),
+                        React.createElement('div', null,
+                            React.createElement('h4', { className: "font-medium text-gray-800 mb-2" }, '品質マニュアル作成のポイント'),
+                            React.createElement('ul', { className: "text-sm text-gray-600 space-y-1" },
+                                React.createElement('li', null, '• 組織の実情に合わせた記述'),
+                                React.createElement('li', null, '• プロセス間の相互作用を明確化'),
+                                React.createElement('li', null, '• 具体的な手順書への参照'),
+                                React.createElement('li', null, '• 測定可能な品質目標の設定'),
+                                React.createElement('li', null, '• リスクと機会の特定'),
+                                React.createElement('li', null, '• 継続的改善の仕組み構築')
+                            )
+                        )
+                    ),
+                    React.createElement('div', { className: "mt-6 p-4 bg-blue-50 rounded-lg" },
+                        React.createElement('h4', { className: "font-medium text-blue-900 mb-2" }, '保存機能について'),
+                        React.createElement('ul', { className: "space-y-2 text-blue-800 text-sm" },
+                            React.createElement('li', null, '✓ 入力した内容は自動的にブラウザに保存されます'),
+                            React.createElement('li', null, '✓ ページを閉じても次回アクセス時に復元されます'),
+                            React.createElement('li', null, '✓ 「手動保存」ボタンで任意のタイミングで保存できます'),
+                            React.createElement('li', null, '✓ 「データクリア」ボタンで全ての入力データを削除できます'),
+                            React.createElement('li', null, '⚠️ ブラウザの設定でlocalStorageが無効な場合は保存されません')
+                        )
+                    ),
+                    React.createElement('div', { className: "mt-4 p-4 bg-green-50 rounded-lg" },
+                        React.createElement('h4', { className: "font-medium text-green-900 mb-2" }, '使用手順'),
+                        React.createElement('ol', { className: "space-y-2 text-green-800 text-sm list-decimal list-inside" },
+                            React.createElement('li', null, '会社情報を入力してテンプレートをカスタマイズ'),
+                            React.createElement('li', null, '各章をクリックして展開し、要求事項に対する記述を入力'),
+                            React.createElement('li', null, 'ガイダンス情報を参考に組織の実情に合わせて調整'),
+                            React.createElement('li', null, '完了した章にはチェックマークを付けて進捗管理'),
+                            React.createElement('li', null, '全ての記述完了後、品質マニュアルをエクスポート')
+                        )
+                    )
+                )
+            );
+        };
+
+        ReactDOM.render(React.createElement(ISO9001ManualCreator), document.getElementById('root'));
+    </script>
+</body>
+</html>
